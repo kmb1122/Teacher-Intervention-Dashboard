@@ -1,6 +1,6 @@
-import type { Student } from "@/types/students";
+import type { Student, SubjectKey } from "@/types/students";
 
-export type SortableColumn = keyof Student | keyof Student["grades"];
+export type SortableColumn = Exclude<keyof Student, "grades"> | SubjectKey;
 
 export default function SortableHeader({
   label,

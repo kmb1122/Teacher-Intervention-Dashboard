@@ -1,7 +1,9 @@
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import Home from "./page";
-import StudentPage from "./students/[id]/page";
+import { SUBJECTS } from "@/lib/grades";
+import type { StudentDetail } from "@/types/students";
+import StudentDetailView from "./studentDetail";
+import Home from "./studentsDashboard";
 import { it, expect, beforeEach, describe, vi } from "vitest";
 
 describe("Home page", () => {
@@ -72,6 +74,19 @@ describe("Home page", () => {
       ok: false,
     } as Response);
   }
+
+  const studentDetail: StudentDetail = {
+    ...mockStudents[1],
+    homeroomTeacherId: null,
+    classes: SUBJECTS.map(({ key, label }, index) => ({
+      id: index + 1,
+      name: label,
+      teacher: "Test Teacher",
+      grade: mockStudents[1].grades[key],
+      canOpen: true,
+      assignments: [],
+    })),
+  };
 
   // LOADING STATE
   it("shows loading state initially", () => {
@@ -156,16 +171,16 @@ describe("Home page", () => {
   });
 
   it("shows the intervention marker on the student detail page", async () => {
-    const page = await StudentPage({ params: Promise.resolve({ id: "6" }) });
-    render(page);
+    render(<StudentDetailView student={studentDetail} />);
 
     const interventionBadges = screen.getAllByLabelText("Needs intervention");
     expect(interventionBadges.length).toBeGreaterThan(0);
   });
 
   it("shows all class grades in the page flow", async () => {
-    const page = await StudentPage({ params: Promise.resolve({ id: "6" }) });
-    const { container } = render(page);
+    const { container } = render(
+      <StudentDetailView student={studentDetail} />,
+    );
 
     for (const className of [
       "Math",
@@ -196,6 +211,20 @@ describe("Home page", () => {
 
     expect(names[1]).toContain("Bob");
     expect(names[2]).toContain("Claud");
+  });
+
+  it("hides subjects the user cannot see", async () => {
+    vi.spyOn(global, "fetch").mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        students: [{ ...mockStudents[1], grades: { math: 50 }, GPA: null }],
+      }),
+    } as Response);
+    render(<Home />);
+
+    expect(await screen.findByText("Bob")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Math" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Reading" })).toBeNull();
   });
 
   // EMPTY STATE
