@@ -3,7 +3,11 @@
  *   npm run db:migrate       create or update the tables
  *   npm run db:create-admin  add the first administrator
  *   npm run db:seed          fill an empty database with sample data
+ *
+ * Settings are read from .env.hosted. Next.js does not load that file, so
+ * local development never touches the hosted database.
  */
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { openHostedDb } from "@/db";
@@ -11,9 +15,11 @@ import { users } from "@/db/schema";
 import { seedSampleData } from "@/db/seed";
 import { hashPassword } from "@/lib/password";
 
+if (existsSync(".env.hosted")) process.loadEnvFile(".env.hosted");
+
 function env(name: string): string {
   const value = process.env[name];
-  if (!value) throw new Error(`Set ${name} first. See the README.`);
+  if (!value) throw new Error(`Set ${name} in .env.hosted first. See the README.`);
   return value;
 }
 

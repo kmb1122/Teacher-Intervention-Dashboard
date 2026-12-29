@@ -92,10 +92,10 @@ The password for all of them is `SAMPLE_PASSWORD` in `db/seed.ts`. To start over
 ## Deploying
 
 1. Create a Postgres database, for example Neon from the Vercel Marketplace, and make sure `DATABASE_URL` is set for the project in Vercel.
-2. On your computer, set `DATABASE_URL` to the same value and run `npm run db:migrate`.
-3. Set `ADMIN_EMAIL`, `ADMIN_PASSWORD` (10+ characters) and optionally `ADMIN_NAME`, then run `npm run db:create-admin`.
+2. On your computer, create a file named `.env.hosted` (git ignores it) with the same `DATABASE_URL`, plus `ADMIN_NAME`, `ADMIN_EMAIL` and a temporary `ADMIN_PASSWORD` (10+ characters). Do not put `DATABASE_URL` in `.env.local`, or local development will use the hosted database.
+3. Run `npm run db:migrate`, then `npm run db:create-admin`.
 
-For a demo with sample data, set `SEED_PASSWORD` and run `npm run db:seed` instead of step 3. It only works on an empty database.
+For a demo with sample data, add `SEED_PASSWORD` to `.env.hosted` and run `npm run db:seed` instead of step 3. It only works on an empty database.
 
 After changing `db/schema.ts`, run `npm run db:generate`, commit the new file in `drizzle`, and run `npm run db:migrate` before deploying.
 
