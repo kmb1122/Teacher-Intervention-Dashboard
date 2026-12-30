@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { loginAction } from "@/app/actions/auth";
 import ActionForm, { inputClass } from "@/app/components/actionForm";
 import Field from "@/app/components/field";
+import PasswordInput from "@/app/components/passwordInput";
 import { getCurrentUser } from "@/lib/session";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -21,9 +22,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <Field label="Email">
             <input name="email" type="email" required autoComplete="username" className={inputClass} />
           </Field>
-          <Field label="Password">
-            <input name="password" type="password" required maxLength={200} autoComplete="current-password" className={inputClass} />
-          </Field>
+          <PasswordInput label="Password" name="password" />
         </ActionForm>
       </div>
     </main>

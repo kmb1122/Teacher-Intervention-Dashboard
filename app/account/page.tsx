@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { changePasswordAction } from "@/app/actions/auth";
-import ActionForm, { inputClass } from "@/app/components/actionForm";
-import Field from "@/app/components/field";
+import ActionForm from "@/app/components/actionForm";
+import PasswordInput from "@/app/components/passwordInput";
 import { getCurrentUser } from "@/lib/session";
 
 export default async function AccountPage() {
@@ -19,15 +19,9 @@ export default async function AccountPage() {
             : `Signed in as ${user.name}. You'll sign in again afterwards.`}
         </p>
         <ActionForm action={changePasswordAction} submitLabel="Change password" className="mt-6 space-y-4">
-          <Field label="Current password">
-            <input name="current" type="password" required maxLength={200} autoComplete="current-password" className={inputClass} />
-          </Field>
-          <Field label="New password (10+ characters)">
-            <input name="next" type="password" required minLength={10} maxLength={200} autoComplete="new-password" className={inputClass} />
-          </Field>
-          <Field label="New password again">
-            <input name="confirm" type="password" required minLength={10} maxLength={200} autoComplete="new-password" className={inputClass} />
-          </Field>
+          <PasswordInput label="Current password" name="current" />
+          <PasswordInput label="New password (10+ characters)" name="next" isNew />
+          <PasswordInput label="New password again" name="confirm" isNew />
         </ActionForm>
       </div>
     </main>

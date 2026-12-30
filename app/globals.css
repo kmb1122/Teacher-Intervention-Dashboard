@@ -20,3 +20,8 @@ a {
   height: 1.5rem;
   aspect-ratio: 1 / 1;
 }
+
+/* Edge adds its own "show password" button. Ours works in every browser. */
+input::-ms-reveal {
+  display: none;
+}
