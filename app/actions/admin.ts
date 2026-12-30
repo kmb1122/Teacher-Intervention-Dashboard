@@ -1,5 +1,6 @@
 "use server";
 
+import { resetDemo } from "@/lib/demo";
 import { UserError } from "@/lib/errors";
 import {
   createClass,
@@ -106,4 +107,9 @@ export async function unenrollStudentAction(form: FormData) {
   return runAction(async () =>
     unenrollStudent(user, id(form, "classId"), id(form, "studentId")),
   );
+}
+
+export async function resetDemoAction(form: FormData) {
+  const user = await requireAdmin();
+  return runAction(() => resetDemo(user, text(form, "password")));
 }

@@ -1,6 +1,7 @@
 import {
   createClassAction,
   createStaffAction,
+  resetDemoAction,
   resetPasswordAction,
   saveStudentAction,
   setStaffActiveAction,
@@ -9,6 +10,7 @@ import ActionForm, { inputClass } from "@/app/components/actionForm";
 import Field from "@/app/components/field";
 import TeacherSelect from "@/app/components/teacherSelect";
 import { getStaff } from "@/lib/adminQueries";
+import { isDemo } from "@/lib/demo";
 import { SUBJECTS } from "@/lib/grades";
 import { requireAdmin } from "@/lib/session";
 
@@ -188,6 +190,43 @@ export default async function AdminPage() {
             </table>
           </div>
         </section>
+
+        {isDemo() && (
+          <section
+            aria-labelledby="reset-heading"
+            className="mt-10 max-w-xl rounded-2xl border border-red-200 bg-white p-5 shadow-sm"
+          >
+            <h2 id="reset-heading" className="text-xl font-bold text-slate-950">
+              Reset demo data
+            </h2>
+            <p className="mt-2 text-sm text-slate-600">
+              Puts back the original sample teachers, students, classes and
+              scores. Everything else is erased, including grade history and
+              teacher accounts you added. Administrator accounts stay as they
+              are.
+            </p>
+            <ActionForm
+              action={resetDemoAction}
+              submitLabel="Reset demo data"
+              success="The sample data is back."
+              confirm="Erase all students, classes, scores, grade history and teacher accounts, and put back the sample data? This cannot be undone."
+              resetOnSuccess
+              className="mt-4 space-y-4"
+            >
+              <Field label="Password for the sample teachers (10+ characters)">
+                <input
+                  name="password"
+                  type="password"
+                  required
+                  minLength={10}
+                  maxLength={200}
+                  autoComplete="new-password"
+                  className={inputClass}
+                />
+              </Field>
+            </ActionForm>
+          </section>
+        )}
       </div>
     </main>
   );
