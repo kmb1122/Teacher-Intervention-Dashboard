@@ -1,9 +1,10 @@
-import { and, asc, eq, exists, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, lt, or, sql, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   assignments,
   classes,
   enrollments,
+  scoreChanges,
   scores,
   students,
   users,
@@ -284,5 +285,65 @@ export async function getGradebook(
     students: roster,
     assignments: work,
     scores: scoreRows,
+  };
+}
+
+const HISTORY_PAGE_SIZE = 50;
+
+/** Score changes in a class, newest first. For its teacher and administrators. */
+export async function getScoreHistory(
+  user: CurrentUser,
+  classId: number,
+  filter: { studentId?: number | null; before?: number | null } = {},
+) {
+  const db = await getDb();
+  const [found] = await db
+    .select({ name: classes.name, teacherId: classes.teacherId })
+    .from(classes)
+    .where(eq(classes.id, classId));
+  if (!found) return null;
+  if (user.role !== "admin" && found.teacherId !== user.id) return null;
+
+  const [rows, changedStudents] = await Promise.all([
+    db
+      .select({
+        id: scoreChanges.id,
+        student: students.name,
+        assignmentTitle: scoreChanges.assignmentTitle,
+        pointsPossible: scoreChanges.pointsPossible,
+        oldPoints: scoreChanges.oldPoints,
+        newPoints: scoreChanges.newPoints,
+        changedBy: users.name,
+        changedAt: scoreChanges.changedAt,
+      })
+      .from(scoreChanges)
+      .innerJoin(students, eq(students.id, scoreChanges.studentId))
+      .innerJoin(users, eq(users.id, scoreChanges.changedBy))
+      .where(
+        and(
+          eq(scoreChanges.classId, classId),
+          filter.studentId
+            ? eq(scoreChanges.studentId, filter.studentId)
+            : undefined,
+          filter.before ? lt(scoreChanges.id, filter.before) : undefined,
+        ),
+      )
+      .orderBy(desc(scoreChanges.id))
+      .limit(HISTORY_PAGE_SIZE + 1),
+    // Not the roster: students who have left the class can have history too.
+    db
+      .selectDistinct({ id: students.id, name: students.name })
+      .from(scoreChanges)
+      .innerJoin(students, eq(students.id, scoreChanges.studentId))
+      .where(eq(scoreChanges.classId, classId))
+      .orderBy(asc(students.name)),
+  ]);
+
+  const changes = rows.slice(0, HISTORY_PAGE_SIZE);
+  return {
+    className: found.name,
+    students: changedStudents,
+    changes,
+    olderThan: rows.length > HISTORY_PAGE_SIZE ? changes.at(-1)!.id : null,
   };
 }

@@ -127,3 +127,30 @@ export const scores = pgTable(
     check("scores_points_check", sql`${t.points} >= 0`),
   ],
 );
+
+// Only ever added to. Titles and points are copied, so the history still makes
+// sense after an assignment is changed or deleted.
+export const scoreChanges = pgTable(
+  "score_changes",
+  {
+    id: id(),
+    classId: integer("class_id")
+      .notNull()
+      .references(() => classes.id),
+    studentId: integer("student_id")
+      .notNull()
+      .references(() => students.id),
+    assignmentTitle: text("assignment_title").notNull(),
+    pointsPossible: doublePrecision("points_possible").notNull(),
+    // Null means "not graded".
+    oldPoints: doublePrecision("old_points"),
+    newPoints: doublePrecision("new_points"),
+    changedBy: integer("changed_by")
+      .notNull()
+      .references(() => users.id),
+    changedAt: timestamp("changed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("score_changes_class_idx").on(t.classId, t.id)],
+);

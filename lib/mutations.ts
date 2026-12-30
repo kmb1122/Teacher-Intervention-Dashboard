@@ -1,9 +1,10 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, type Db } from "@/db";
 import {
   assignments,
   classes,
   enrollments,
+  scoreChanges,
   scores,
   sessions,
   students,
@@ -28,6 +29,17 @@ async function assertTeaches(user: CurrentUser, classId: number) {
     .from(classes)
     .where(and(eq(classes.id, classId), eq(classes.teacherId, user.id)));
   if (!found) throw new UserError("You can only grade classes you teach.");
+}
+
+type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
+/** Makes score changes in a class take turns, so the history stays accurate. */
+async function lockClass(tx: Transaction, classId: number) {
+  await tx
+    .select({ id: classes.id })
+    .from(classes)
+    .where(eq(classes.id, classId))
+    .for("update");
 }
 
 async function assertActiveTeacher(teacherId: number | null) {
@@ -134,11 +146,32 @@ export async function deleteAssignment(
 ) {
   await assertTeaches(user, classId);
   const db = await getDb();
-  await db
-    .delete(assignments)
-    .where(
-      and(eq(assignments.id, assignmentId), eq(assignments.classId, classId)),
-    );
+  await db.transaction(async (tx) => {
+    await lockClass(tx, classId);
+    const lost = await tx
+      .select({
+        classId: assignments.classId,
+        studentId: scores.studentId,
+        assignmentTitle: assignments.title,
+        pointsPossible: assignments.pointsPossible,
+        oldPoints: scores.points,
+      })
+      .from(scores)
+      .innerJoin(assignments, eq(assignments.id, scores.assignmentId))
+      .where(
+        and(eq(assignments.id, assignmentId), eq(assignments.classId, classId)),
+      );
+    if (lost.length > 0) {
+      await tx
+        .insert(scoreChanges)
+        .values(lost.map((row) => ({ ...row, changedBy: user.id })));
+    }
+    await tx
+      .delete(assignments)
+      .where(
+        and(eq(assignments.id, assignmentId), eq(assignments.classId, classId)),
+      );
+  });
 }
 
 export type ScoreChange = {
@@ -156,6 +189,7 @@ export async function saveScores(
   await assertTeaches(user, classId);
   const db = await getDb();
   await db.transaction(async (tx) => {
+    await lockClass(tx, classId);
     const work = await tx
       .select()
       .from(assignments)
@@ -164,18 +198,46 @@ export async function saveScores(
       .select({ id: enrollments.studentId })
       .from(enrollments)
       .where(eq(enrollments.classId, classId));
-    const pointsPossible = new Map(work.map((a) => [a.id, a.pointsPossible]));
+    const existing = await tx
+      .select({
+        assignmentId: scores.assignmentId,
+        studentId: scores.studentId,
+        points: scores.points,
+      })
+      .from(scores)
+      .innerJoin(assignments, eq(assignments.id, scores.assignmentId))
+      .where(eq(assignments.classId, classId));
+    const cell = (assignmentId: number, studentId: number) =>
+      `${assignmentId}:${studentId}`;
+    const current = new Map(
+      existing.map((s) => [cell(s.assignmentId, s.studentId), s.points]),
+    );
+    const history: (typeof scoreChanges.$inferInsert)[] = [];
+    const assignmentById = new Map(work.map((a) => [a.id, a]));
     const enrolled = new Set(roster.map(({ id }) => id));
 
     for (const { assignmentId, studentId, value } of changes) {
-      const possible = pointsPossible.get(assignmentId);
-      if (possible === undefined || !enrolled.has(studentId)) {
+      const assignment = assignmentById.get(assignmentId);
+      if (!assignment || !enrolled.has(studentId)) {
         throw new UserError(
           "This class has changed. Refresh the page and try again.",
         );
       }
-      const parsed = parseScore(value, possible);
+      const parsed = parseScore(value, assignment.pointsPossible);
       if ("error" in parsed) throw new UserError(parsed.error);
+
+      const key = cell(assignmentId, studentId);
+      const oldPoints = current.get(key) ?? null;
+      if (parsed.points === oldPoints) continue;
+      history.push({
+        classId,
+        studentId,
+        assignmentTitle: assignment.title,
+        pointsPossible: assignment.pointsPossible,
+        oldPoints,
+        newPoints: parsed.points,
+        changedBy: user.id,
+      });
 
       if (parsed.points === null) {
         await tx
@@ -186,6 +248,7 @@ export async function saveScores(
               eq(scores.studentId, studentId),
             ),
           );
+        current.delete(key);
       } else {
         await tx
           .insert(scores)
@@ -194,8 +257,10 @@ export async function saveScores(
             target: [scores.assignmentId, scores.studentId],
             set: { points: parsed.points },
           });
+        current.set(key, parsed.points);
       }
     }
+    if (history.length > 0) await tx.insert(scoreChanges).values(history);
   });
 }
 

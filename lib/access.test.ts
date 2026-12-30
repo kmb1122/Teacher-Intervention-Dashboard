@@ -14,7 +14,13 @@ import {
   type CurrentUser,
 } from "./auth";
 import * as change from "./mutations";
-import { getClasses, getGradebook, getStudent, getStudents } from "./queries";
+import {
+  getClasses,
+  getGradebook,
+  getScoreHistory,
+  getStudent,
+  getStudents,
+} from "./queries";
 
 let db: Db;
 let admin: CurrentUser;
@@ -169,6 +175,62 @@ describe("grading", () => {
     await change.deleteAssignment(teacher, mine, assignmentId);
     await change.updateAssignment(teacher, mine, assignmentId, input);
     expect(await getGradebook(otherTeacher, theirs)).toEqual(book);
+  });
+});
+
+describe("grade history", () => {
+  const summary = (history: Awaited<ReturnType<typeof getScoreHistory>>) =>
+    history!.changes.map((c) => [c.student, c.assignmentTitle, c.oldPoints, c.newPoints, c.changedBy]);
+
+  it("records each real change, and keeps it after the assignment is deleted", async () => {
+    const classId = (await getClasses(teacher))[1].id;
+    await change.createAssignment(teacher, classId, { title: "History check", pointsPossible: 20, dueDate: null });
+    const book = (await getGradebook(teacher, classId))!;
+    const work = book.assignments.find(({ title }) => title === "History check")!;
+    const [first, second] = book.students;
+    const save = (studentId: number, value: string) =>
+      change.saveScores(teacher, classId, [{ assignmentId: work.id, studentId, value }]);
+
+    await save(first.id, "10");
+    await save(first.id, "10.0"); // The same score, so not a change.
+    await save(first.id, "15");
+    await save(first.id, "");
+    await save(second.id, "20");
+    await expect(save(second.id, "21")).rejects.toThrow("or less");
+    await change.deleteAssignment(teacher, classId, work.id);
+
+    const history = await getScoreHistory(teacher, classId);
+    expect(summary(history)).toEqual([
+      [second.name, "History check", 20, null, "Mrs. Carter"],
+      [second.name, "History check", null, 20, "Mrs. Carter"],
+      [first.name, "History check", 15, null, "Mrs. Carter"],
+      [first.name, "History check", 10, 15, "Mrs. Carter"],
+      [first.name, "History check", null, 10, "Mrs. Carter"],
+    ]);
+    expect(await getScoreHistory(admin, classId)).toEqual(history);
+    expect(await getScoreHistory(otherTeacher, classId)).toBeNull();
+    expect(history!.changes[0].changedAt.getTime()).toBeGreaterThan(Date.now() - 60_000);
+
+    const onlyFirst = await getScoreHistory(teacher, classId, { studentId: first.id });
+    expect(onlyFirst!.changes).toHaveLength(3);
+  });
+
+  it("splits a long history into pages without gaps", async () => {
+    const classId = (await getClasses(teacher))[2].id;
+    const book = (await getGradebook(teacher, classId))!;
+    await change.saveScores(
+      teacher,
+      classId,
+      book.assignments.flatMap((a) =>
+        book.students.map((s) => ({ assignmentId: a.id, studentId: s.id, value: "1" })),
+      ),
+    );
+    const newest = (await getScoreHistory(teacher, classId))!;
+    const older = (await getScoreHistory(teacher, classId, { before: newest.olderThan }))!;
+    expect(newest.changes).toHaveLength(50);
+    expect(older.olderThan).toBeNull();
+    const ids = [...newest.changes, ...older.changes].map(({ id }) => id);
+    expect(new Set(ids).size).toBe(60);
   });
 });
 
