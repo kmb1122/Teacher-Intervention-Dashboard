@@ -39,6 +39,12 @@ export default async function ClassPage({ params }: PageProps<"/classes/[id]">) 
             {book.teacher} · {book.students.length}{" "}
             {book.students.length === 1 ? "student" : "students"}
           </p>
+          <Link
+            href={`/classes/${book.id}/history`}
+            className="mt-4 inline-block text-sm font-semibold text-teal-700 underline underline-offset-4 hover:text-teal-900 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700"
+          >
+            Grade history
+          </Link>
         </div>
       </section>
 

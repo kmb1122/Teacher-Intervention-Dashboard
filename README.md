@@ -41,6 +41,7 @@ The rules live in `lib/queries.ts` (reading) and `lib/mutations.ts` (changing), 
 ## Key Features
 
 - Gradebook with assignments, due dates and live class grades
+- Grade history for each class: who changed a score, when, and the old and new values
 - Email and password sign-in, with accounts created by administrators
 - Marks students who need **intervention** based on **assessment** data
 - Sorts students who need intervention in specific classes
@@ -105,10 +106,10 @@ After changing `db/schema.ts`, run `npm run db:generate`, commit the new file in
 
 - No password reset by email: an administrator sets a temporary password
 - Students and classes cannot be deleted
-- No terms or school years, weighted categories, or record of who changed a grade
+- No terms or school years, or weighted categories
+- Grade history covers scores, not edits to an assignment's title, points or due date
 
 ## Future Improvements
 
 - Terms and report cards
 - Weighted grade categories
-- Grade change history
