@@ -8,6 +8,7 @@ import {
 } from "@/app/actions/admin";
 import ActionForm, { inputClass } from "@/app/components/actionForm";
 import Field from "@/app/components/field";
+import PasswordInput from "@/app/components/passwordInput";
 import TeacherSelect from "@/app/components/teacherSelect";
 import { getStaff } from "@/lib/adminQueries";
 import { isDemo } from "@/lib/demo";
@@ -57,9 +58,7 @@ export default async function AdminPage() {
                   <option value="admin">Administrator</option>
                 </select>
               </Field>
-              <Field label="Temporary password (10+ characters)">
-                <input name="password" type="password" required minLength={10} maxLength={200} autoComplete="new-password" className={inputClass} />
-              </Field>
+              <PasswordInput label="Temporary password (10+ characters)" name="password" isNew />
             </ActionForm>
           </section>
 
@@ -153,16 +152,11 @@ export default async function AdminPage() {
                             className="flex flex-wrap items-center gap-2"
                           >
                             <input type="hidden" name="staffId" value={person.id} />
-                            <input
+                            <PasswordInput
+                              label={`Temporary password for ${person.name}`}
                               name="password"
-                              type="password"
-                              required
-                              minLength={10}
-                              maxLength={200}
-                              autoComplete="new-password"
-                              aria-label={`Temporary password for ${person.name}`}
-                              placeholder="Temporary password"
-                              className="h-9 w-44 rounded-lg border border-slate-300 px-2 outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-100"
+                              isNew
+                              compact
                             />
                           </ActionForm>
                         </td>
@@ -213,17 +207,7 @@ export default async function AdminPage() {
               resetOnSuccess
               className="mt-4 space-y-4"
             >
-              <Field label="Password for the sample teachers (10+ characters)">
-                <input
-                  name="password"
-                  type="password"
-                  required
-                  minLength={10}
-                  maxLength={200}
-                  autoComplete="new-password"
-                  className={inputClass}
-                />
-              </Field>
+              <PasswordInput label="Password for the sample teachers (10+ characters)" name="password" isNew />
             </ActionForm>
           </section>
         )}
