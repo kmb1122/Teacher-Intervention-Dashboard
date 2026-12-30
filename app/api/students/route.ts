@@ -1,13 +1,10 @@
-import { NextResponse } from "next/server";
-import { readFile } from "fs/promises";
-import path from "path";
+import { getStudents } from "@/lib/queries";
+import { getCurrentUser } from "@/lib/session";
 
 export async function GET() {
-  const data = await readFile(
-    path.join(process.cwd(), "data", "students.json"),
-    "utf8",
-  );
-  const students = JSON.parse(data);
-
-  return NextResponse.json(students);
+  const user = await getCurrentUser();
+  if (!user || user.mustChangePassword) {
+    return Response.json({ error: "Sign in first" }, { status: 401 });
+  }
+  return Response.json({ students: await getStudents(user) });
 }

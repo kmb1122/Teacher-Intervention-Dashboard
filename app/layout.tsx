@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Teacher Intervention Dashboard",
-  description: "Review student grades and class averages that need support.",
+  title: "Teacher Dashboard",
+  description: "Enter grades and find the students who need support.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

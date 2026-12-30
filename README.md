@@ -2,7 +2,7 @@
 
 # Teacher Intervention Board
 
-A dashboard that flags students needing intervention based on their assessment data.
+A grade book for schools. Teachers enter grades and see their own students, administrators see everyone, and students who need intervention are flagged.
 
 ## Live Demo
 
@@ -18,10 +18,30 @@ A dashboard that flags students needing intervention based on their assessment d
 - Next.js
 - TypeScript
 - Tailwind CSS
+- Postgres with Drizzle ORM
 - Vitest
+
+## Who Can Do What
+
+| | Teacher | Administrator |
+| --- | --- | --- |
+| See students | Homeroom students and students in their classes | Everyone |
+| See grades | All grades for homeroom students, otherwise only their own classes | All grades |
+| Add assignments and enter scores | Only in classes they teach | No (view only) |
+| Manage staff, students, classes and rosters | No | Yes |
+
+The rules live in `lib/queries.ts` (reading) and `lib/mutations.ts` (changing), and are tested in `lib/access.test.ts`.
+
+## How Grades Work
+
+- Class grade = points earned / points possible, over graded assignments only. A blank score does not count; enter 0 for missing work.
+- GPA = average class grade / 25 (a 4.0 scale).
+- A grade of 65% or below is flagged for intervention.
 
 ## Key Features
 
+- Gradebook with assignments, due dates and live class grades
+- Email and password sign-in, with accounts created by administrators
 - Marks students who need **intervention** based on **assessment** data
 - Sorts students who need intervention in specific classes
 - Search students by name
@@ -62,13 +82,31 @@ npm install
 npm run dev
 ```
 
+No database setup is needed for development. The first run creates a local one in `.data` with sample students and accounts:
+
+- Administrator: `admin@school.test`
+- Teachers: `carter@school.test`, `thompson@school.test`, `rodriguez@school.test`, `anderson@school.test`, `bennett@school.test`
+
+The password for all of them is `SAMPLE_PASSWORD` in `db/seed.ts`. To start over, stop the server and delete `.data`.
+
+## Deploying
+
+1. Create a Postgres database, for example Neon from the Vercel Marketplace, and make sure `DATABASE_URL` is set for the project in Vercel.
+2. On your computer, create a file named `.env.hosted` (git ignores it) with the same `DATABASE_URL`, plus `ADMIN_NAME`, `ADMIN_EMAIL` and a temporary `ADMIN_PASSWORD` (10+ characters). Do not put `DATABASE_URL` in `.env.local`, or local development will use the hosted database.
+3. Run `npm run db:migrate`, then `npm run db:create-admin`.
+
+For a demo with sample data, add `SEED_PASSWORD` to `.env.hosted` and run `npm run db:seed` instead of step 3. It only works on an empty database.
+
+After changing `db/schema.ts`, run `npm run db:generate`, commit the new file in `drizzle`, and run `npm run db:migrate` before deploying.
+
 ## Known Limitations
 
-- Uses sample data
-- No authentication
+- No password reset by email: an administrator sets a temporary password
+- Students and classes cannot be deleted
+- No terms or school years, weighted categories, or record of who changed a grade
 
 ## Future Improvements
 
-- Student-specefic view
-- Authentication
-- Ability to add data
+- Terms and report cards
+- Weighted grade categories
+- Grade change history
