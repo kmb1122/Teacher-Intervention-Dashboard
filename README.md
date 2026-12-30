@@ -41,6 +41,7 @@ The rules live in `lib/queries.ts` (reading) and `lib/mutations.ts` (changing), 
 ## Key Features
 
 - Gradebook with assignments, due dates and live class grades
+- One-click reset of the sample data on demo sites
 - Grade history for each class: who changed a score, when, and the old and new values
 - Email and password sign-in, with accounts created by administrators
 - Marks students who need **intervention** based on **assessment** data
@@ -97,6 +98,8 @@ The password for all of them is `SAMPLE_PASSWORD` in `db/seed.ts`. To start over
 3. Run `npm run db:migrate`, then `npm run db:create-admin`.
 
 For a demo with sample data, add `SEED_PASSWORD` to `.env.hosted` and run `npm run db:seed` instead of step 3. It only works on an empty database.
+
+A demo site can also show **Reset demo data** on the Administration page. To turn it on, set `DEMO_MODE` to `true` for the project in Vercel and redeploy. It erases everything except administrator accounts and puts the sample data back, so never set it on a site with real data. It is always on in local development.
 
 Merging to `main` runs the tests, and the live site is deployed only if they pass. Pull requests get their own preview from Vercel.
 

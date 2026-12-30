@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
-import { getDb, type Db } from "@/db";
+import { getDb, type Transaction } from "@/db";
 import {
   assignments,
   classes,
@@ -30,8 +30,6 @@ async function assertTeaches(user: CurrentUser, classId: number) {
     .where(and(eq(classes.id, classId), eq(classes.teacherId, user.id)));
   if (!found) throw new UserError("You can only grade classes you teach.");
 }
-
-type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 /** Makes score changes in a class take turns, so the history stays accurate. */
 async function lockClass(tx: Transaction, classId: number) {

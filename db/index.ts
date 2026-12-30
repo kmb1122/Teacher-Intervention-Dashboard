@@ -3,6 +3,7 @@ import path from "node:path";
 import * as schema from "./schema";
 
 export type Db = NodePgDatabase<typeof schema>;
+export type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
 const migrationsFolder = path.join(process.cwd(), "drizzle");
 

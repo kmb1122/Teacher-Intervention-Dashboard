@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { eq } from "drizzle-orm";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { openLocalDb, type Db } from "@/db";
 import { classes, enrollments, students, users } from "@/db/schema";
 import { SAMPLE_PASSWORD, seedSampleData } from "@/db/seed";
@@ -13,6 +13,7 @@ import {
   signOut,
   type CurrentUser,
 } from "./auth";
+import { resetDemo } from "./demo";
 import * as change from "./mutations";
 import {
   getClasses,
@@ -311,5 +312,51 @@ describe("accounts", () => {
 
   it("stops administrators locking themselves out", async () => {
     await expect(change.setStaffActive(admin, admin.id, false)).rejects.toThrow("your own account");
+  });
+});
+
+// Last, because it starts from everything the tests above have changed.
+describe("demo reset", () => {
+  const password = "fresh-teacher-1";
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is refused for teachers and on sites that are not demos", async () => {
+    const before = await getStudents(admin);
+    await expect(resetDemo(teacher, password)).rejects.toThrow("Only administrators");
+    await expect(resetDemo(admin, "short")).rejects.toThrow("10 characters");
+    vi.stubEnv("DATABASE_URL", "postgres://real-school");
+    await expect(resetDemo(admin, password)).rejects.toThrow("only available on demo");
+    vi.stubEnv("DEMO_MODE", "false");
+    await expect(resetDemo(admin, password)).rejects.toThrow("only available on demo");
+    expect(await getStudents(admin)).toEqual(before);
+  });
+
+  it("restores the sample school and keeps administrators signed in", async () => {
+    vi.stubEnv("DATABASE_URL", "postgres://demo");
+    vi.stubEnv("DEMO_MODE", "true");
+    const adminToken = (await signIn("admin@school.test", SAMPLE_PASSWORD))!;
+    const teacherToken = (await signIn("carter@school.test", SAMPLE_PASSWORD))!;
+
+    await resetDemo(admin, password);
+
+    expect(
+      (await getStudents(admin)).map(({ id, name, grades }) => ({ id, name, grades })),
+    ).toEqual(sampleData.students.map(({ id, name, grades }) => ({ id, name, grades })));
+    const classList = await getClasses(admin);
+    expect(classList.map(({ id }) => id)).toEqual(Array.from({ length: 16 }, (_, i) => i + 1));
+    for (const { id } of classList) {
+      expect((await getScoreHistory(admin, id))!.changes).toEqual([]);
+    }
+    expect((await getStaff(admin)).map(({ name }) => name).sort()).toEqual(
+      ["Mr. Bennett", "Mr. Thompson", "Mrs. Anderson", "Mrs. Carter", "Ms. Rodriguez", "Principal Morgan"],
+    );
+
+    expect((await findSessionUser(adminToken))?.id).toBe(admin.id);
+    expect(await findSessionUser(teacherToken)).toBeNull();
+    expect(await signIn("carter@school.test", SAMPLE_PASSWORD)).toBeNull();
+    // Also clears the lock that an earlier test put on this account.
+    expect(await signIn("anderson@school.test", password)).not.toBeNull();
   });
 });

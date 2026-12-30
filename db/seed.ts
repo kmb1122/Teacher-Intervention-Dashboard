@@ -1,7 +1,7 @@
 import sampleData from "@/data/students.json";
 import { SUBJECTS } from "@/lib/grades";
 import { hashPassword } from "@/lib/password";
-import type { Db } from "./index";
+import type { Db, Transaction } from "./index";
 import {
   assignments,
   classes,
@@ -38,84 +38,93 @@ export async function seedSampleData(db: Db, password = SAMPLE_PASSWORD) {
       return false;
     }
 
-    const account = { passwordHash, mustChangePassword: false };
     await tx.insert(users).values({
-      ...account,
+      passwordHash,
+      mustChangePassword: false,
       name: "Principal Morgan",
       email: "admin@school.test",
       role: "admin",
     });
-    const teachers = await tx
-      .insert(users)
-      .values(
-        TEACHERS.map((name) => ({
-          ...account,
-          name,
-          email: `${lastName(name).toLowerCase()}@school.test`,
-          role: "teacher" as const,
-        })),
-      )
-      .returning();
-    // Matched on last name: a few sample rows vary the title ("Ms. Carter").
-    const teacherIds = new Map(teachers.map((t) => [lastName(t.name), t.id]));
-
-    const studentRows = await tx
-      .insert(students)
-      .values(
-        sampleData.students.map((student) => ({
-          name: student.name,
-          homeroomTeacherId: teacherIds.get(lastName(student.homeroom)),
-        })),
-      )
-      .returning();
-
-    for (const [subjectIndex, subject] of SUBJECTS.entries()) {
-      for (const section of [0, 1]) {
-        const sectionTeachers = SECTION_TEACHERS[section];
-        const teacher = sectionTeachers[subjectIndex % sectionTeachers.length];
-        const [created] = await tx
-          .insert(classes)
-          .values({
-            name: `${subject.label} ${section === 0 ? "A" : "B"}`,
-            subject: subject.key,
-            teacherId: teacherIds.get(lastName(teacher)),
-          })
-          .returning();
-        const roster = sampleData.students
-          .map((student, index) => ({
-            studentId: studentRows[index].id,
-            grade: student.grades[subject.key],
-          }))
-          .filter((_, index) => index % 2 === section);
-        await tx.insert(enrollments).values(
-          roster.map(({ studentId }) => ({
-            classId: created.id,
-            studentId,
-            subject: subject.key,
-          })),
-        );
-
-        const [quiz, project, test] = await tx
-          .insert(assignments)
-          .values([
-            { classId: created.id, title: "Unit quiz", pointsPossible: 50, dueDate: "2026-10-09" },
-            { classId: created.id, title: "Project", pointsPossible: 50, dueDate: "2026-11-06" },
-            { classId: created.id, title: "Unit test", pointsPossible: 100, dueDate: "2026-12-11" },
-          ])
-          .returning();
-        // The three scores add up to exactly the original percentage.
-        await tx.insert(scores).values(
-          roster.flatMap(({ studentId, grade }) => {
-            const spread = Math.min(3, 50 - grade / 2);
-            return [
-              { assignmentId: quiz.id, studentId, points: grade / 2 - spread },
-              { assignmentId: project.id, studentId, points: grade / 2 + spread },
-              { assignmentId: test.id, studentId, points: grade },
-            ];
-          }),
-        );
-      }
-    }
+    await insertSampleSchool(tx, passwordHash);
     return true;
   });
+}
+
+/** Adds the sample teachers, students, classes and scores. */
+export async function insertSampleSchool(
+  tx: Transaction,
+  teacherPasswordHash: string,
+) {
+  const teachers = await tx
+    .insert(users)
+    .values(
+      TEACHERS.map((name) => ({
+        passwordHash: teacherPasswordHash,
+        mustChangePassword: false,
+        name,
+        email: `${lastName(name).toLowerCase()}@school.test`,
+        role: "teacher" as const,
+      })),
+    )
+    .returning();
+  // Matched on last name: a few sample rows vary the title ("Ms. Carter").
+  const teacherIds = new Map(teachers.map((t) => [lastName(t.name), t.id]));
+
+  const studentRows = await tx
+    .insert(students)
+    .values(
+      sampleData.students.map((student) => ({
+        name: student.name,
+        homeroomTeacherId: teacherIds.get(lastName(student.homeroom)),
+      })),
+    )
+    .returning();
+
+  for (const [subjectIndex, subject] of SUBJECTS.entries()) {
+    for (const section of [0, 1]) {
+      const sectionTeachers = SECTION_TEACHERS[section];
+      const teacher = sectionTeachers[subjectIndex % sectionTeachers.length];
+      const [created] = await tx
+        .insert(classes)
+        .values({
+          name: `${subject.label} ${section === 0 ? "A" : "B"}`,
+          subject: subject.key,
+          teacherId: teacherIds.get(lastName(teacher)),
+        })
+        .returning();
+      const roster = sampleData.students
+        .map((student, index) => ({
+          studentId: studentRows[index].id,
+          grade: student.grades[subject.key],
+        }))
+        .filter((_, index) => index % 2 === section);
+      await tx.insert(enrollments).values(
+        roster.map(({ studentId }) => ({
+          classId: created.id,
+          studentId,
+          subject: subject.key,
+        })),
+      );
+
+      const [quiz, project, test] = await tx
+        .insert(assignments)
+        .values([
+          { classId: created.id, title: "Unit quiz", pointsPossible: 50, dueDate: "2026-10-09" },
+          { classId: created.id, title: "Project", pointsPossible: 50, dueDate: "2026-11-06" },
+          { classId: created.id, title: "Unit test", pointsPossible: 100, dueDate: "2026-12-11" },
+        ])
+        .returning();
+      // The three scores add up to exactly the original percentage.
+      await tx.insert(scores).values(
+        roster.flatMap(({ studentId, grade }) => {
+          const spread = Math.min(3, 50 - grade / 2);
+          return [
+            { assignmentId: quiz.id, studentId, points: grade / 2 - spread },
+            { assignmentId: project.id, studentId, points: grade / 2 + spread },
+            { assignmentId: test.id, studentId, points: grade },
+          ];
+        }),
+      );
+    }
+  }
 }
