@@ -49,5 +49,11 @@ jobs:
       - name: Verify Vercel Authentication
         run: vercel whoami --token ${{ secrets.VERCEL_TOKEN }}
 
+      # The only production deploy: vercel.json turns off Vercel's own deploy of main,
+      # so the live site changes only after the tests pass.
       - name: Deploy to Vercel
-        run: vercel --prod --yes --token ${{ secrets.VERCEL_TOKEN }}
+        run: >-
+          vercel deploy --prod --yes
+          --project teacher-intervention-dashboard
+          --scope kimberly-bowles-projects
+          --token ${{ secrets.VERCEL_TOKEN }}
