@@ -97,6 +97,8 @@ The password for all of them is `SAMPLE_PASSWORD` in `db/seed.ts`. To start over
 
 For a demo with sample data, add `SEED_PASSWORD` to `.env.hosted` and run `npm run db:seed` instead of step 3. It only works on an empty database.
 
+Merging to `main` runs the tests, and the live site is deployed only if they pass. Pull requests get their own preview from Vercel.
+
 After changing `db/schema.ts`, run `npm run db:generate`, commit the new file in `drizzle`, and run `npm run db:migrate` before deploying.
 
 ## Known Limitations
