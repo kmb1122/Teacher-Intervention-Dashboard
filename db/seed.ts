@@ -21,6 +21,12 @@ const TEACHERS = [
   "Mrs. Anderson",
   "Mr. Bennett",
 ];
+// Sections A and B have different students. Each teacher only teaches one of
+// them, so that no teacher sees the whole school.
+const SECTION_TEACHERS = [
+  ["Mrs. Carter", "Ms. Rodriguez", "Mr. Bennett"],
+  ["Mr. Thompson", "Mrs. Anderson"],
+];
 const lastName = (name: string) => name.split(" ").at(-1)!;
 
 /** Fills an empty database with sample data. Does nothing if any user exists. */
@@ -65,13 +71,14 @@ export async function seedSampleData(db: Db, password = SAMPLE_PASSWORD) {
 
     for (const [subjectIndex, subject] of SUBJECTS.entries()) {
       for (const section of [0, 1]) {
+        const sectionTeachers = SECTION_TEACHERS[section];
+        const teacher = sectionTeachers[subjectIndex % sectionTeachers.length];
         const [created] = await tx
           .insert(classes)
           .values({
             name: `${subject.label} ${section === 0 ? "A" : "B"}`,
             subject: subject.key,
-            teacherId:
-              teachers[(subjectIndex + section * 2) % teachers.length].id,
+            teacherId: teacherIds.get(lastName(teacher)),
           })
           .returning();
         const roster = sampleData.students

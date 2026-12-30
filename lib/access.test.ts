@@ -48,6 +48,16 @@ describe("viewing", () => {
     expect(await getClasses(admin)).toHaveLength(16);
   });
 
+  it("gives every sample teacher classes, but not the whole school", async () => {
+    const everyone = (await getStudents(admin)).length;
+    const teachers = await db.select().from(users).where(eq(users.role, "teacher"));
+    expect(teachers).toHaveLength(5);
+    for (const user of teachers) {
+      expect((await getClasses(user)).length).toBeGreaterThan(0);
+      expect((await getStudents(user)).length).toBeLessThan(everyone);
+    }
+  });
+
   it("limits teachers to homeroom students and students they teach", async () => {
     const homeroom = await db
       .select({ id: students.id })
